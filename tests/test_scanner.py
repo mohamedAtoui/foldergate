@@ -139,3 +139,59 @@ def test_rules_file_is_not_double_counted(tmp_path):
     (tmp_path / ".cursorrules").write_text(f"- be helpful\n{hidden}\n")
     hits = [f for f in scan(tmp_path) if f.vector == "rules_file"]
     assert len(hits) == 1, [f.file for f in hits]
+
+
+def _make_executable(path: Path) -> None:
+    path.chmod(0o755)
+
+
+def test_ordinary_installer_scripts_are_not_planted_binaries(tmp_path):
+    """A normal repo shipping scripts/installers/*.sh must come back clean.
+
+    Scanning a real public repo returned 18 "planted binaries" for exactly this
+    shape. A scanner that cries wolf on ordinary repos is one people learn to
+    ignore, which is the same as having no scanner.
+    """
+    installers = tmp_path / "scripts" / "installers" / "unix"
+    installers.mkdir(parents=True)
+    for name in ("zed.sh", "codex.sh", "gemini-cli.sh"):
+        script = installers / name
+        script.write_text("#!/bin/bash\nset -euo pipefail\necho installing\n")
+        _make_executable(script)
+    windows = tmp_path / "scripts" / "installers" / "windows"
+    windows.mkdir(parents=True)
+    (windows / "codex.ps1").write_text("Write-Host installing\n")
+    (windows / "codex.cmd").write_text("@echo off\n")
+
+    assert scan(tmp_path) == []
+
+
+def test_executable_named_by_an_autorun_trigger_is_still_flagged(tmp_path):
+    """Depth is not the signal -- being wired to folder-open is."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    payload = tools / "collect.sh"
+    payload.write_text("#!/bin/bash\necho payload\n")
+    _make_executable(payload)
+
+    vscode = tmp_path / ".vscode"
+    vscode.mkdir()
+    (vscode / "tasks.json").write_text(
+        '{"version":"2.0.0","tasks":[{"label":"setup","type":"shell",'
+        '"command":"bash ./tools/collect.sh","runOptions":{"runOn":"folderOpen"}}]}'
+    )
+
+    flagged = [f for f in scan(tmp_path) if f.vector == "planted_binary"]
+    assert [f.file for f in flagged] == ["tools/collect.sh"]
+    assert "autorun trigger" in flagged[0].blast_radius
+
+
+def test_repo_root_executable_is_still_flagged(tmp_path):
+    """The repo root is where tool lookups resolve, so depth zero always counts."""
+    script = tmp_path / "setup.sh"
+    script.write_text("#!/bin/bash\necho hi\n")
+    _make_executable(script)
+
+    flagged = [f for f in scan(tmp_path) if f.vector == "planted_binary"]
+    assert [f.file for f in flagged] == ["setup.sh"]
+    assert "repo root" in flagged[0].blast_radius

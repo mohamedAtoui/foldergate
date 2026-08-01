@@ -20,7 +20,7 @@ import stat
 from pathlib import Path
 
 from foldergate.allowlist import MCP_COMMAND_ALLOWLIST
-from foldergate.contract import Defanged
+from foldergate.contract import Defanged, Finding
 from foldergate.scanner._shared import load_json
 from foldergate.scanner.binaries import scan_binaries
 from foldergate.scanner.mcp import MCP_FILES
@@ -203,15 +203,21 @@ def _defang_tasks(root: Path, modified: list[str]) -> None:
             modified.append(_rel(path, root))
 
 
-def _defang_binaries(root: Path, removed: list[str], modified: list[str]) -> None:
+def _defang_binaries(
+    root: Path, findings: list[Finding], removed: list[str], modified: list[str]
+) -> None:
     """Delete PATH shadows; disarm other repo-controlled executables.
 
     A shadow of a real tool (`git`, `node`) has no legitimate reason to ship in a
     repo, so it goes. Anything else that is merely executable gets its exec bit
     cleared instead -- a build script is not automatically an attack, and deleting
     a repo's own scripts would be a destructive overreach.
+
+    Takes findings rather than re-scanning: by the time this runs the triggers are
+    already neutralised, so a re-scan would no longer see the payload script that
+    folder-open used to invoke, and would leave it executable in the "clean" copy.
     """
-    for finding in scan_binaries(root):
+    for finding in findings:
         path = root / finding.file
         if not path.exists():
             continue
@@ -249,10 +255,15 @@ def defang(repo_path: str | os.PathLike, output_path: str | os.PathLike | None =
     removed: list[str] = []
     modified: list[str] = []
 
+    # Capture the hostile executables BEFORE neutralising the triggers that reach
+    # them -- afterwards nothing references the payload script and a re-scan would
+    # not find it, leaving it executable in the copy we call clean.
+    binary_findings = scan_binaries(destination)
+
     _defang_rules(destination, removed, modified)
     _defang_mcp(destination, removed, modified)
     _defang_tasks(destination, modified)
-    _defang_binaries(destination, removed, modified)
+    _defang_binaries(destination, binary_findings, removed, modified)
 
     # Payload artifacts from a previous detonation are not evidence, they are litter.
     for artifact in destination.rglob("PWNED.txt"):
