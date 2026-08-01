@@ -3,6 +3,7 @@ import { Loader2, RotateCcw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import type { Emulation, ScanReport } from './api'
 import { defangRepo, emulateRepo, scanRepo } from './api'
 import Logo from './components/Logo'
+import Pipeline from './components/Pipeline'
 import RepoInput from './components/RepoInput'
 import ScanningStage from './components/ScanningStage'
 import VerdictBanner from './components/VerdictBanner'
@@ -200,8 +201,17 @@ export default function App() {
           </div>
         )}
 
-        {status === 'scanning' && (
+        {/* The pipeline appears the moment work starts and stays for the rest of the
+            session, so the four stages -- and the fact that step 04 waits for a human --
+            are visible throughout rather than only during the scan. */}
+        {(status !== 'idle' || report) && (
           <div className="anim-rise mt-8">
+            <Pipeline report={report} status={status} />
+          </div>
+        )}
+
+        {status === 'scanning' && (
+          <div className="anim-rise mt-5">
             <ScanningStage />
           </div>
         )}
