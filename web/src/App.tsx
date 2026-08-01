@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer } from 'react'
 import { Loader2, RotateCcw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import type { Emulation, ScanReport } from './api'
 import { defangRepo, emulateRepo, scanRepo } from './api'
+import Logo from './components/Logo'
 import RepoInput from './components/RepoInput'
 import ScanningStage from './components/ScanningStage'
 import VerdictBanner from './components/VerdictBanner'
@@ -113,9 +114,8 @@ export default function App() {
   const handleDefang = useCallback(async () => {
     dispatch({ type: 'DEFANG_START' })
     try {
-      // Deliberately no re-scan of the output: /api/scan currently ignores repo_url and
-      // would return the quarantined stub again, flipping the banner straight back to red.
-      // /api/defang already returns a complete clean report -- render that.
+      // /api/defang re-scans its own output server-side and returns the verified
+      // report, so there is nothing to re-check here -- rendering it is the whole result.
       const [report] = await Promise.all([defangRepo(state.repoUrl), floor(DEFANG_FLOOR_MS)])
       dispatch({ type: 'DEFANG_OK', report })
     } catch (e) {
@@ -155,12 +155,7 @@ export default function App() {
         <header>
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-rule pb-4">
             <div className="flex items-baseline gap-2.5">
-              <ShieldCheck
-                size={20}
-                strokeWidth={1.6}
-                className="translate-y-0.5 self-center text-sage"
-                aria-hidden
-              />
+              <Logo size={26} className="translate-y-1 self-center text-ink" />
               <span className="font-display text-2xl tracking-tight text-ink">FolderGate</span>
             </div>
             <span className="label-caps">Pre-open repo security</span>
@@ -169,6 +164,11 @@ export default function App() {
           <h1 className="mt-12 max-w-3xl font-display text-[clamp(2.4rem,6.5vw,4.5rem)] leading-[1.04] text-ink">
             A folder shouldn&apos;t be able to attack you.
           </h1>
+          {/* The brand line, set in the sage accent so it reads as a signature under the
+              headline rather than competing with it. */}
+          <p className="mt-5 font-display text-xl text-sage italic sm:text-2xl">
+            Scan first. Open safely.
+          </p>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-sage sm:text-lg">
             Paste a repo <em className="text-ink not-italic">before</em> you open it. FolderGate
             scans it, emulates the trigger paths your IDE would execute on folder open, and hands
