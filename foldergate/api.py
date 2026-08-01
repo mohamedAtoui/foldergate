@@ -9,9 +9,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from foldergate.chain import analyse, deterministic_chain
-from foldergate.contract import Emulation, ScanReport
+from foldergate.contract import Emulation, Finding, ScanReport
 from foldergate.defang import defang as run_defang
 from foldergate.emulate import emulate as run_emulation
+from foldergate.repository import RepositoryError, materialize_repository
 from foldergate.scanner import scan as static_scan
 
 app = FastAPI(title="FolderGate", version="0.1.0")
@@ -42,8 +43,8 @@ class DefangRequest(BaseModel):
 @app.post("/api/scan", response_model=ScanReport)
 async def scan(req: ScanRequest) -> ScanReport:
     try:
-        findings = static_scan(req.repo_url)
-    except (FileNotFoundError, NotADirectoryError, PermissionError) as error:
+        findings = await run_in_threadpool(_scan_materialized, req.repo_url)
+    except (FileNotFoundError, NotADirectoryError, PermissionError, RepositoryError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     # analyse() sets the verdict, writes the kill chain and never raises -- on any
     # LLM failure it falls back to the deterministic narrative.
@@ -52,6 +53,12 @@ async def scan(req: ScanRequest) -> ScanReport:
         ScanReport(repo_url=req.repo_url, findings=findings),
         use_ai=req.use_ai,
     )
+
+
+def _scan_materialized(source: str) -> list[Finding]:
+    """Resolve a URL or path and keep its temporary clone alive through scanning."""
+    with materialize_repository(source) as repository:
+        return static_scan(repository)
 
 
 class EmulateRequest(BaseModel):
