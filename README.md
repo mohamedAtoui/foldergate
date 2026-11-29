@@ -1,98 +1,73 @@
 # FolderGate
 
-**A folder shouldn't be able to attack you. FolderGate is the gate it has to pass through first.**
+Inspect repository-controlled IDE configuration before opening a project.
+FolderGate finds hidden rule text, local MCP launchers, lifecycle commands, and
+executable indicators. It can create a copy with its supported triggers removed.
 
-Paste a repo URL *before* you open it. FolderGate scans it, extracts and emulates the
-trigger paths your IDE would execute on folder open, explains the kill chain, and hands
-back a defanged copy.
+This is a defensive prototype. A clean scan is not a guarantee that a repository
+is safe, and an automatic command is not necessarily malicious.
 
-> Every other tool scans the agent tooling you have already installed. FolderGate scans
-> the repo before it reaches your machine.
+## Quick start
 
-Cursor Cybersecurity London Hackathon · Sat 1 Aug 2026 · Track: **AI Security**
-
----
-
-## Quickstart
+Python 3.11 or 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync
+uv sync --frozen
+uv run foldergate scan fixtures/demo-trapped
+uv run foldergate triggers fixtures/demo-trapped
+uv run pytest
 ```
+
+Scanning and trigger extraction are static: neither runs repository commands.
+
+## Web interface
 
 ```bash
 uv run uvicorn foldergate.api:app --reload
 ```
 
-```bash
-cd web && npm ci && npm run dev
-```
-
-Vite serves the UI on `:5173` and proxies `/api` to `:8000` — **no CORS config anywhere**.
-
-For the demo, build the UI once and run a single process on one port:
+In another terminal:
 
 ```bash
-cd web && npm run build && cd .. && uv run uvicorn foldergate.api:app
+cd web
+npm ci
+npm run dev
 ```
 
-## CLI
+The development UI runs on port 5173 and proxies `/api` to port 8000. Build it
+with `npm run build` to serve the built interface from the API process.
+
+## Detection and evaluation
+
+The scanner covers selected Cursor/Claude rule files, MCP configuration,
+VS Code folder-open tasks, Claude lifecycle hooks, Dev Container lifecycle
+commands, and planted executable indicators. See the
+[coverage and output contract](docs/coverage.md) for exact paths and limitations.
 
 ```bash
-uv run foldergate scan fixtures/demo-trapped
+uv run python -m foldergate.evaluate fixtures/evaluation.json
 ```
 
-See what the IDE would run on open, **without running it**:
+The committed [synthetic corpus](fixtures/evaluation.json) contains 9 hostile
+fixtures and 6 benign examples. Current results: 9 true positives, 0 false
+negatives, 1 false positive, and 5 true negatives. The benign executable build
+script is deliberately retained as a known false positive. This small,
+self-authored corpus does not estimate performance on real-world repositories.
 
-```bash
-uv run foldergate triggers fixtures/demo-trapped
-```
+## Optional emulation
 
-## Trigger emulation
+`uv run foldergate emulate fixtures/demo-trapped --offline` replays a recorded
+trace; it is not a fresh execution. Live emulation requires Modal configuration
+and `uv sync --group modal`. It runs extracted commands in a sandbox with egress
+denied. It does not launch a real IDE or establish that every editor would run
+those commands automatically.
 
-We do not "run the repo in a container" — Cursor is not running inside our sandbox, so
-that would reproduce nothing. We parse the IDE's own config, extract the exact commands
-it would execute on folder open, and run **only those** in a Modal Sandbox with egress
-denied.
+## Structure
 
-```bash
-uv sync --group modal
-uv run --group modal foldergate emulate fixtures/demo-trapped
-```
+- `foldergate/` — scanner, configuration parser, defanger, CLI, and API.
+- `web/` — interface.
+- `fixtures/` — self-authored, harmless test payloads and labelled corpus.
+- `tests/` — parsing, detection, API, neutralisation, and source-preservation checks.
 
-Replay a recorded trace instead — no Modal, no network, cannot fail:
-
-```bash
-uv run foldergate emulate fixtures/demo-trapped --offline
-```
-
-Re-record after changing the fixtures, so `--offline` never drifts from reality:
-
-```bash
-uv run --group modal foldergate emulate fixtures/demo-trapped --record
-```
-
-### Pre-warm before demoing
-
-A cold sandbox is ~19s of dead air on stage. Run this once beforehand so the image is
-built and cached:
-
-```bash
-uv run --group modal foldergate emulate fixtures/demo-trapped > /dev/null
-```
-
-## Tooling rules
-
-- **uv only.** No `requirements.txt`, no `pip install`. Add dependencies with `uv add`;
-  `uv.lock` is committed and CI runs `uv sync --frozen`.
-- **Ruff only** for lint and format. `fixtures/` is excluded — it deliberately contains
-  hostile and malformed content.
-
-## Safety
-
-Every attack fixture in this repo is **self-created and consented**, with benign,
-visible-only payloads: they write `PWNED.txt` or print a fake environment variable, and
-nothing else. Nothing destructive, no real credentials, nothing leaves the machine.
-Emulation runs in an isolated sandbox with **no network egress**.
-
-FolderGate is a defensive tool. **No model ever takes a destructive action** — defang is
-deterministic by design.
+Use uv for dependencies and Ruff for Python formatting. Hostile fixtures are
+excluded from linting and must never be executed outside the documented sandbox.

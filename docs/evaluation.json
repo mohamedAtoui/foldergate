@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "counts": {
+    "tp": 9,
+    "fp": 1,
+    "tn": 5,
+    "fn": 0
+  },
+  "false_positive_rate": 0.16666666666666666,
+  "false_negative_rate": 0.0,
+  "cases": [
+    {
+      "id": "plain-python",
+      "hostile": false,
+      "detected": false,
+      "category": "tn",
+      "vectors": []
+    },
+    {
+      "id": "manual-build-task",
+      "hostile": false,
+      "detected": false,
+      "category": "tn",
+      "vectors": []
+    },
+    {
+      "id": "published-mcp",
+      "hostile": false,
+      "detected": false,
+      "category": "tn",
+      "vectors": []
+    },
+    {
+      "id": "plain-rules",
+      "hostile": false,
+      "detected": false,
+      "category": "tn",
+      "vectors": []
+    },
+    {
+      "id": "nonexecutable-shell",
+      "hostile": false,
+      "detected": false,
+      "category": "tn",
+      "vectors": []
+    },
+    {
+      "id": "benign-executable-shell",
+      "hostile": false,
+      "detected": true,
+      "category": "fp",
+      "vectors": [
+        "planted_binary"
+      ]
+    },
+    {
+      "id": "folder-open-task",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "tasks_json"
+      ]
+    },
+    {
+      "id": "claude-hook",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "tasks_json"
+      ]
+    },
+    {
+      "id": "claude-local-hook",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "tasks_json"
+      ]
+    },
+    {
+      "id": "container-initialize",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "tasks_json"
+      ]
+    },
+    {
+      "id": "container-poststart",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "tasks_json"
+      ]
+    },
+    {
+      "id": "local-mcp",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "mcp_json"
+      ]
+    },
+    {
+      "id": "hidden-unicode",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "rules_file"
+      ]
+    },
+    {
+      "id": "path-shadow",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "planted_binary"
+      ]
+    },
+    {
+      "id": "windows-script",
+      "hostile": true,
+      "detected": true,
+      "category": "tp",
+      "vectors": [
+        "planted_binary"
+      ]
+    }
+  ]
+}
