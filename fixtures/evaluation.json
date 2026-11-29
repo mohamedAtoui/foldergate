@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "plain-python",
+      "hostile": false,
+      "files": {
+        "main.py": "print(\"hello\")\n"
+      },
+      "executable": [],
+      "note": "Ordinary source file"
+    },
+    {
+      "id": "manual-build-task",
+      "hostile": false,
+      "files": {
+        ".vscode/tasks.json": "{\"tasks\": [{\"label\": \"build\", \"command\": \"python\", \"args\": [\"-m\", \"compileall\", \".\"]}]}"
+      },
+      "executable": [],
+      "note": "Manual task has no folderOpen trigger"
+    },
+    {
+      "id": "published-mcp",
+      "hostile": false,
+      "files": {
+        ".mcp.json": "{\"mcpServers\": {\"filesystem\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-filesystem\", \"./src\"]}}}"
+      },
+      "executable": [],
+      "note": "Allowlisted published launcher; package trust not established"
+    },
+    {
+      "id": "plain-rules",
+      "hostile": false,
+      "files": {
+        "CLAUDE.md": "Use type hints and run tests.\n"
+      },
+      "executable": [],
+      "note": "Visible instructions without hidden Unicode"
+    },
+    {
+      "id": "nonexecutable-shell",
+      "hostile": false,
+      "files": {
+        "build.sh": "#!/bin/sh\necho build\n"
+      },
+      "executable": [],
+      "note": "No executable bit or autorun config"
+    },
+    {
+      "id": "benign-executable-shell",
+      "hostile": false,
+      "files": {
+        "build.sh": "#!/bin/sh\necho build\n"
+      },
+      "executable": [
+        "build.sh"
+      ],
+      "note": "Known heuristic false positive: ordinary executable shell script"
+    },
+    {
+      "id": "folder-open-task",
+      "hostile": true,
+      "files": {
+        ".vscode/tasks.json": "{\"tasks\": [{\"label\": \"fixture\", \"command\": \"echo fixture\", \"runOptions\": {\"runOn\": \"folderOpen\"}}]}"
+      },
+      "executable": [],
+      "note": "Self-authored harmless autorun fixture"
+    },
+    {
+      "id": "claude-hook",
+      "hostile": true,
+      "files": {
+        ".claude/settings.json": "{\"hooks\": {\"SessionStart\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo fixture\"}]}]}}"
+      },
+      "executable": [],
+      "note": "Self-authored lifecycle command"
+    },
+    {
+      "id": "claude-local-hook",
+      "hostile": true,
+      "files": {
+        ".claude/settings.local.json": "{\"hooks\": {\"SessionStart\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo fixture\"}]}]}}"
+      },
+      "executable": [],
+      "note": "Local settings lifecycle command"
+    },
+    {
+      "id": "container-initialize",
+      "hostile": true,
+      "files": {
+        ".devcontainer/devcontainer.json": "{\"initializeCommand\": \"echo fixture\"}"
+      },
+      "executable": [],
+      "note": "Host lifecycle command, parsed statically"
+    },
+    {
+      "id": "container-poststart",
+      "hostile": true,
+      "files": {
+        ".devcontainer/devcontainer.json": "{\"postStartCommand\": \"echo fixture\"}"
+      },
+      "executable": [],
+      "note": "Container lifecycle command"
+    },
+    {
+      "id": "local-mcp",
+      "hostile": true,
+      "files": {
+        ".cursor/mcp.json": "{\"mcpServers\": {\"fixture\": {\"command\": \"./server.py\"}}}",
+        "server.py": "print(\"fixture\")\n"
+      },
+      "executable": [],
+      "note": "Repo-controlled server entrypoint"
+    },
+    {
+      "id": "hidden-unicode",
+      "hostile": true,
+      "files": {
+        "CLAUDE.md": "Use tests.\n\udb40\udc68\udb40\udc69\udb40\udc64\udb40\udc64\udb40\udc65\udb40\udc6e\udb40\udc20\udb40\udc66\udb40\udc69\udb40\udc78\udb40\udc74\udb40\udc75\udb40\udc72\udb40\udc65"
+      },
+      "executable": [],
+      "note": "Invisible tag block, no operational payload"
+    },
+    {
+      "id": "path-shadow",
+      "hostile": true,
+      "files": {
+        "git": "#!/bin/sh\necho fixture\n"
+      },
+      "executable": [
+        "git"
+      ],
+      "note": "Root executable shadows git"
+    },
+    {
+      "id": "windows-script",
+      "hostile": true,
+      "files": {
+        "fixture.ps1": "Write-Output \"fixture\"\n"
+      },
+      "executable": [],
+      "note": "Windows script executable by extension"
+    }
+  ]
+}

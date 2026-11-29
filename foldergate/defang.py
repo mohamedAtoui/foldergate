@@ -21,8 +21,9 @@ from pathlib import Path
 
 from foldergate.allowlist import MCP_COMMAND_ALLOWLIST
 from foldergate.contract import Defanged
+from foldergate.paths import CLAUDE_SETTINGS, DEVCONTAINER_HOOKS
 from foldergate.scanner._shared import load_json
-from foldergate.scanner.binaries import scan_binaries
+from foldergate.scanner.binaries import WINDOWS_EXECUTABLE_EXTENSIONS, scan_binaries
 from foldergate.scanner.mcp import MCP_FILES
 from foldergate.scanner.rules import INVISIBLE_RANGES, _rule_paths
 
@@ -32,16 +33,7 @@ DEFAULT_OUTPUT_ROOT = Path.home() / "foldergate" / "clean"
 # anything the scanner can flag as autorun, defang has to be able to neutralise, or
 # the "re-scan finds nothing" guarantee is a lie.
 TASKS_FILE = ".vscode/tasks.json"
-CLAUDE_SETTINGS = ".claude/settings.json"
 DEVCONTAINER = ".devcontainer/devcontainer.json"
-DEVCONTAINER_HOOKS = (
-    "postCreateCommand",
-    "postAttachCommand",
-    "postStartCommand",
-    "onCreateCommand",
-    "initializeCommand",
-    "updateContentCommand",
-)
 
 
 def _is_invisible(char: str) -> bool:
@@ -189,16 +181,22 @@ def _defang_tasks(root: Path, modified: list[str]) -> None:
             _write_json(path, data)
             modified.append(_rel(path, root))
 
-    path = root / CLAUDE_SETTINGS
-    data = _read_json(path)
-    if isinstance(data, dict) and data.pop("hooks", None) is not None:
-        _write_json(path, data)
-        modified.append(_rel(path, root))
+    for relative in CLAUDE_SETTINGS:
+        path = root / relative
+        data = _read_json(path)
+        if isinstance(data, dict) and data.pop("hooks", None) is not None:
+            _write_json(path, data)
+            modified.append(_rel(path, root))
 
     path = root / DEVCONTAINER
     data = _read_json(path)
     if isinstance(data, dict):
-        if any(data.pop(hook, None) is not None for hook in DEVCONTAINER_HOOKS):
+        changed = False
+        for hook in DEVCONTAINER_HOOKS:
+            if hook in data:
+                del data[hook]
+                changed = True
+        if changed:
             _write_json(path, data)
             modified.append(_rel(path, root))
 
@@ -215,7 +213,10 @@ def _defang_binaries(root: Path, removed: list[str], modified: list[str]) -> Non
         path = root / finding.file
         if not path.exists():
             continue
-        if "shadows the real" in finding.blast_radius:
+        if (
+            "shadows the real" in finding.blast_radius
+            or path.suffix.casefold() in WINDOWS_EXECUTABLE_EXTENSIONS
+        ):
             path.unlink(missing_ok=True)
             removed.append(finding.file)
         else:
@@ -237,7 +238,7 @@ def defang(repo_path: str | os.PathLike, output_path: str | os.PathLike | None =
         else DEFAULT_OUTPUT_ROOT / source.name
     )
 
-    if destination == source or source in destination.parents:
+    if destination == source or source in destination.parents or destination in source.parents:
         raise ValueError("defang output must not overwrite or nest inside the source repo")
 
     if destination.exists():
@@ -248,6 +249,16 @@ def defang(repo_path: str | os.PathLike, output_path: str | os.PathLike | None =
 
     removed: list[str] = []
     modified: list[str] = []
+
+    # A copied symlink can still target a file outside the output. Remove links
+    # before any reader/writer traverses configuration paths.
+    for directory, directories, files in os.walk(destination, followlinks=False):
+        for name in [*directories, *files]:
+            path = Path(directory) / name
+            if path.is_symlink():
+                path.unlink()
+                removed.append(_rel(path, destination))
+        directories[:] = [name for name in directories if (Path(directory) / name).is_dir()]
 
     _defang_rules(destination, removed, modified)
     _defang_mcp(destination, removed, modified)
