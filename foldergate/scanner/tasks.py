@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from foldergate.contract import Finding
+from foldergate.paths import CLAUDE_SETTINGS, DEVCONTAINER_HOOKS
 from foldergate.scanner._shared import compact_json, load_json, relative_name
 
 
@@ -52,23 +53,25 @@ def _scan_vscode(root: Path) -> list[Finding]:
 
 
 def _scan_claude(root: Path) -> list[Finding]:
-    path = root / ".claude" / "settings.json"
-    document = load_json(path) if path.is_file() else None
-    if not isinstance(document, dict) or not document.get("hooks"):
-        return []
-
-    hooks = document["hooks"]
-    commands = _commands(hooks)
-    reach = ", ".join(commands) if commands else "repository-defined hook actions"
-    return [
-        Finding(
-            vector="tasks_json",
-            file=relative_name(path, root),
-            blast_radius=f"executes {reach} through Claude hooks",
-            evidence=f"hooks={compact_json(hooks)}",
-            explanation="Claude hook configuration can run commands during agent lifecycle events.",
+    findings = []
+    for relative in CLAUDE_SETTINGS:
+        path = root / relative
+        document = load_json(path) if path.is_file() else None
+        if not isinstance(document, dict) or not document.get("hooks"):
+            continue
+        hooks = document["hooks"]
+        commands = _commands(hooks)
+        reach = ", ".join(commands) if commands else "repository-defined hook actions"
+        findings.append(
+            Finding(
+                vector="tasks_json",
+                file=relative_name(path, root),
+                blast_radius=f"executes {reach} through Claude hooks",
+                evidence=f"hooks={compact_json(hooks)}",
+                explanation="Claude hooks can run commands during agent lifecycle events.",
+            )
         )
-    ]
+    return findings
 
 
 def _scan_devcontainer(root: Path) -> list[Finding]:
@@ -78,7 +81,7 @@ def _scan_devcontainer(root: Path) -> list[Finding]:
         return []
 
     findings: list[Finding] = []
-    for key in ("postCreateCommand", "postAttachCommand"):
+    for key in DEVCONTAINER_HOOKS:
         if key not in document or document[key] in (None, "", [], {}):
             continue
         command = compact_json(document[key])
